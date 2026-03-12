@@ -8,6 +8,7 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -22,12 +23,12 @@ class BatteryPopupActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_battery_popup)
 
-        // Make it look like a floating dark popup
+        // Floating dark popup style
         window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         val params = window.attributes
         params.gravity = Gravity.BOTTOM
-        params.y = 100
-        params.width = WindowManager.LayoutParams.MATCH_PARENT
+        params.y = 150 // Slightly higher from bottom
+        params.width = (resources.displayMetrics.widthPixels * 0.9).toInt()
         params.height = WindowManager.LayoutParams.WRAP_CONTENT
         window.attributes = params
 
@@ -38,13 +39,12 @@ class BatteryPopupActivity : AppCompatActivity() {
 
         updateBatteryInfo(deviceAddress)
 
-        // Dismiss on click anywhere
         findViewById<View>(android.R.id.content).setOnClickListener { finish() }
 
-        // Auto-close after 8 seconds
+        // Stay visible for 10 seconds
         Handler(Looper.getMainLooper()).postDelayed({
             if (!isFinishing) finish()
-        }, 8000)
+        }, 10000)
     }
 
     @SuppressLint("MissingPermission")
@@ -59,23 +59,33 @@ class BatteryPopupActivity : AppCompatActivity() {
         var right = -1
         var case = -1
 
-        // Use reflection to access hidden getMetadata API for Fast Pair battery data
+        // Access Fast Pair Metadata (Keys 10, 11, 12 for Battery)
         try {
             val getMetadataMethod = device.javaClass.getMethod("getMetadata", Int::class.javaPrimitiveType)
             
-            // Keys for Sony/FastPair: 6=Left, 7=Right, 8=Case
-            val leftData = getMetadataMethod.invoke(device, 6) as? ByteArray
-            val rightData = getMetadataMethod.invoke(device, 7) as? ByteArray
-            val caseData = getMetadataMethod.invoke(device, 8) as? ByteArray
+            // Standard Fast Pair Metadata IDs:
+            // 10: METADATA_UNTETHERED_LEFT_BATTERY
+            // 11: METADATA_UNTETHERED_RIGHT_BATTERY
+            // 12: METADATA_UNTETHERED_CASE_BATTERY
+            val leftData = getMetadataMethod.invoke(device, 10) as? ByteArray
+            val rightData = getMetadataMethod.invoke(device, 11) as? ByteArray
+            val caseData = getMetadataMethod.invoke(device, 12) as? ByteArray
 
-            leftData?.let { if (it.isNotEmpty()) left = it[0].toInt() }
-            rightData?.let { if (it.isNotEmpty()) right = it[0].toInt() }
-            caseData?.let { if (it.isNotEmpty()) case = it[0].toInt() }
+            leftData?.let { if (it.isNotEmpty()) left = it[0].toInt() and 0xFF }
+            rightData?.let { if (it.isNotEmpty()) right = it[0].toInt() and 0xFF }
+            caseData?.let { if (it.isNotEmpty()) case = it[0].toInt() and 0xFF }
+            
+            // Some devices use 0x7F (127) for "unknown" or "not connected"
+            if (left > 100) left = -1
+            if (right > 100) right = -1
+            if (case > 100) case = -1
+            
+            Log.d("BatteryPopup", "Metadata Battery: L:$left, R:$right, C:$case")
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e("BatteryPopup", "Failed to fetch metadata", e)
         }
 
-        // Fallback: If metadata is missing, use standard aggregate level for buds
+        // Fallback: Use aggregate battery level for buds if individual ones are missing
         if (left == -1 && right == -1) {
             try {
                 val getBatteryLevel = device.javaClass.getMethod("getBatteryLevel")
@@ -92,7 +102,7 @@ class BatteryPopupActivity : AppCompatActivity() {
         applyToUI(R.id.caseBattery, R.id.progressCase, case)
         
         val statusText = findViewById<TextView>(R.id.statusText)
-        statusText.text = if (left != -1 || case != -1) "Connected" else "Connected • Syncing..."
+        statusText.text = if (left != -1 || case != -1) "Connected" else "Connecting to buds..."
     }
 
     private fun applyToUI(textId: Int, progressId: Int, level: Int) {
@@ -106,7 +116,7 @@ class BatteryPopupActivity : AppCompatActivity() {
         } else {
             textView.text = "--"
             progressBar.progress = 0
-            progressBar.alpha = 0.3f
+            progressBar.alpha = 0.2f // Dimm the circle if no data
         }
     }
 }
