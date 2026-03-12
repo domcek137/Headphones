@@ -3,7 +3,7 @@
     <item>
         <shape
             android:shape="ring"
-            android:thickness="4dp"
+            android:thickness="6dp"
             android:useLevel="false">
             <solid android:color="#333333" />
         </shape>
@@ -14,7 +14,7 @@
             android:toDegrees="270">
             <shape
                 android:shape="ring"
-                android:thickness="4dp"
+                android:thickness="6dp"
                 android:useLevel="true">
                 <gradient
                     android:endColor="#00E676"
