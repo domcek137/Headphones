@@ -1,0 +1,29 @@
+name: headphones
+description: A Flutter app for monitoring Bluetooth headphone battery levels on Android and iOS.
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Bluetooth device scanning and connection status
+  flutter_blue_plus: ^1.35.5
+
+  # Runtime permission handling (Bluetooth, notifications)
+  permission_handler: ^11.3.1
+
+  # Persist which devices the user wants to monitor
+  shared_preferences: ^2.3.3
+
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

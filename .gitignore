@@ -1,15 +1,50 @@
+# ============================================================
+# Flutter / Dart
+# ============================================================
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+pubspec.lock
+
+# ============================================================
+# Android
+# ============================================================
 *.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
+.gradle/
+/android/local.properties
+/android/.idea/
+/android/captures/
+/android/.externalNativeBuild/
+/android/.cxx/
+/android/app/debug/
+/android/app/profile/
+/android/app/release/
 .DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
+
+# ============================================================
+# iOS
+# ============================================================
+**/ios/.symlinks/
+**/ios/Pods/
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/.generated/
+**/ios/Runner/GeneratedPluginRegistrant.*
+ios/.symlinks/
+ios/Pods/
+ios/Podfile.lock
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+ios/.generated/
+ios/Runner/GeneratedPluginRegistrant.*
+
+# ============================================================
+# IDEs
+# ============================================================
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
