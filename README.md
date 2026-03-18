@@ -1,36 +1,156 @@
-# Headphone Battery Popup
+# Headphones – Battery Monitor
 
-An Android application that displays a beautiful, iOS-style battery popup whenever your Bluetooth headphones (optimized for Sony WF-1000XM5) connect to your phone.
+A **Flutter** app (Android & iOS) that lets you choose which paired Bluetooth
+devices should trigger a battery-level pop-up whenever they connect.
+
+---
 
 ## Features
 
-- **Automatic Background Monitoring**: Runs as a foreground service to detect connections even when the app is closed.
-- **Boot Auto-Start**: Automatically starts monitoring when your phone restarts.
-- **Sony Optimized**: Specifically filters out duplicate Low Energy (LE) connections common with Sony headphones.
-- **Real-time Battery Info**: Shows individual battery percentages for Left Earbud, Right Earbud, and the Charging Case using Fast Pair metadata.
-- **Modern UI**: Dark-themed popup with circular progress indicators, matching the modern Android and Sony aesthetic.
-- **Low Impact**: Lightweight service designed to have minimal impact on battery life.
+| Feature | Android | iOS |
+|---------|---------|-----|
+| List all paired/bonded Bluetooth devices | ✅ | ✅ (MFi / EAAccessory) |
+| Show device connection state | ✅ | ✅ |
+| Per-device monitoring toggle (persisted) | ✅ | ✅ |
+| Battery percentage pop-up on connect | ✅ | ⚠️ (see below) |
+| Background auto-monitoring service | ✅ | ⛔ (iOS limitation) |
+| Auto-start on reboot | ✅ | ⛔ (iOS limitation) |
+| Dark-themed UI | ✅ | ✅ |
 
-## How it Works
-
-1. **Bluetooth Receiver**: Listens for the `ACL_CONNECTED` event from the Android system.
-2. **Foreground Service**: Ensures the app stays alive in the background.
-3. **Metadata Fetching**: Uses reflection to access hidden Bluetooth metadata APIs (Fast Pair) to pull individual component battery levels.
-4. **Overlay Activity**: A transparent activity that slides up from the bottom to show the information.
-
-## Permissions Required
-
-- `BLUETOOTH_CONNECT`: To communicate with your headphones.
-- `POST_NOTIFICATIONS`: For the background service status.
-- `SYSTEM_ALERT_WINDOW`: To show the popup on top of other apps.
-- `RECEIVE_BOOT_COMPLETED`: To start automatically on restart.
-
-## Setup
-
-1. Build and install the APK.
-2. Open the app and click "Start Service".
-3. Grant the **Display over other apps** (Overlay) permission when prompted.
-4. Connect your headphones and enjoy!
+> **iOS battery pop-ups:** iOS does not expose hidden Bluetooth metadata APIs
+> like Android. Battery level for MFi accessories (AirPods, Beats, etc.) is
+> available via `EAAccessory`; generic BLE devices expose it via the standard
+> GATT Battery Service (UUID `0x180F`). The pop-up is shown as an in-app
+> banner (system overlays are not allowed on iOS).
 
 ---
-*Developed as a custom solution for Sony WF-1000XM5 users on Android.*
+
+## How It Works
+
+### Android
+
+1. The **Flutter UI** opens and lists all bonded Bluetooth devices via a native
+   [MethodChannel](https://docs.flutter.dev/platform-integration/platform-channels).
+2. The user toggles **battery monitoring** on for any device (e.g. headphones).
+   The choice is persisted in `SharedPreferences`.
+3. A lightweight **foreground service** (`BluetoothMonitorService`) stays alive
+   in the background and listens for `ACL_CONNECTED` broadcasts.
+4. When a monitored device connects, `BluetoothReceiver` launches
+   `BatteryPopupActivity` — a transparent overlay that slides up from the
+   bottom and shows Left / Right / Case battery levels extracted via the hidden
+   Bluetooth metadata API (reflection, same approach as Fast Pair).
+
+### iOS
+
+1. The Flutter UI calls the native channel which queries
+   `EAAccessoryManager.shared().connectedAccessories`.
+2. Monitored devices are stored in `UserDefaults`.
+3. Battery information is surfaced for MFi accessories; BLE peripherals
+   support battery level via GATT 0x180F.
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) >= 3.3.0
+- Android: Android Studio / SDK (API 24+)
+- iOS: Xcode 14+ (macOS only)
+
+### Setup
+
+```bash
+# 1. Clone the repo
+git clone https://github.com/domcek137/Headphones.git
+cd Headphones
+
+# 2. Install Dart dependencies
+flutter pub get
+
+# 3a. Run on Android
+flutter run -d <android-device-id>
+
+# 3b. Run on iOS (macOS only)
+# First generate iOS project files (one-time):
+flutter create --platforms=ios .
+cd ios && pod install && cd ..
+flutter run -d <ios-device-id>
+```
+
+### Build a release APK (Android)
+
+```bash
+flutter build apk --release
+```
+
+---
+
+## Permissions
+
+### Android
+
+| Permission | Reason |
+|------------|--------|
+| `BLUETOOTH_CONNECT` | List and monitor paired devices |
+| `BLUETOOTH_SCAN` | Scan for nearby devices |
+| `POST_NOTIFICATIONS` | Foreground service notification |
+| `SYSTEM_ALERT_WINDOW` | Display battery pop-up over other apps |
+| `FOREGROUND_SERVICE` | Background monitoring service |
+| `RECEIVE_BOOT_COMPLETED` | Auto-start service on reboot |
+
+### iOS
+
+| Usage Description | Reason |
+|-------------------|--------|
+| `NSBluetoothAlwaysUsageDescription` | Monitor connected Bluetooth accessories |
+
+---
+
+## Project Structure
+
+```
+├── lib/                          # Dart / Flutter source
+│   ├── main.dart                 # App entry point & dark theme
+│   ├── models/bt_device.dart     # Bluetooth device data model
+│   ├── screens/home_screen.dart  # Main screen: device list + toggles
+│   ├── services/bluetooth_channel.dart  # MethodChannel wrapper
+│   └── widgets/device_tile.dart  # Device list row widget
+│
+├── android/                      # Android platform code
+│   └── app/src/main/kotlin/com/example/headphones/
+│       ├── MainActivity.kt           # FlutterActivity + MethodChannel setup
+│       ├── BluetoothPlugin.kt        # MethodChannel handler
+│       ├── BluetoothMonitorService.kt# Foreground background service
+│       ├── BluetoothReceiver.kt      # ACL_CONNECTED / BOOT_COMPLETED receiver
+│       └── BatteryPopupActivity.kt   # Transparent overlay with battery levels
+│
+├── ios/                          # iOS platform code
+│   └── Runner/
+│       ├── AppDelegate.swift     # FlutterAppDelegate + channel setup
+│       ├── BluetoothHandler.swift# EAAccessory + CoreBluetooth device listing
+│       └── Info.plist            # App metadata & Bluetooth usage descriptions
+│
+├── test/widget_test.dart         # Basic widget smoke test
+└── pubspec.yaml
+```
+
+---
+
+## iOS Project Files
+
+The Xcode project boilerplate (`ios/Runner.xcodeproj`, `ios/Runner.xcworkspace`,
+etc.) is auto-generated by Flutter tooling and is **not** checked in to keep the
+repository lean. Generate it once with:
+
+```bash
+flutter create --platforms=ios .
+cd ios && pod install && cd ..
+```
+
+The hand-written iOS Swift files (`AppDelegate.swift`, `BluetoothHandler.swift`,
+`Info.plist`) **are** committed and will not be overwritten by the command above.
+
+---
+
+*Developed as a cross-platform replacement for the original Android-only Sony WF-1000XM5 battery monitor.*
